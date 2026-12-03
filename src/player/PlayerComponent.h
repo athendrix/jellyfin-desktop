@@ -228,6 +228,10 @@ Q_SIGNALS:
   // Buffered ranges from demuxer-cache-state, as list of {start, end} in ticks
   void bufferedRangesUpdated(const QVariantList& ranges);
 
+  // From demuxer-cache-state: seconds buffered ahead of the playback position, the download rate in bytes per
+  // second (0 when unknown), and whether the demuxer has read up to the end of the file.
+  void cacheStatsUpdated(double cacheSeconds, qint64 bytesPerSecond, bool endCached);
+
 private:
   // this is the function actually implemented in the backends. the variantmap contains
   // a few known keys:

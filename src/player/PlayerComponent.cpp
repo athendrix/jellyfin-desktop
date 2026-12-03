@@ -624,6 +624,12 @@ void PlayerComponent::handleMpvEvent(mpv_event *event)
           ranges.append(r);
         }
         emit bufferedRangesUpdated(ranges);
+
+        const QVariant cacheDuration = cacheState.value(QStringLiteral("cache-duration"));
+        const double cacheSeconds = cacheDuration.isValid() ? cacheDuration.toDouble() : -1.0;
+        const qint64 inputRate = cacheState.value(QStringLiteral("raw-input-rate")).toLongLong();
+        const bool endCached = cacheState.value(QStringLiteral("eof")).toBool();
+        emit cacheStatsUpdated(qIsFinite(cacheSeconds) ? cacheSeconds : -1.0, qMax<qint64>(inputRate, 0), endCached);
       }
       else if (strcmp(prop->name, "video-dec-params") == 0)
       {

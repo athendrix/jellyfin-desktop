@@ -151,6 +151,18 @@
 
             /**
              * @private
+             * @param cacheSeconds {number} Seconds buffered ahead of the playback position, negative when unknown.
+             * @param bytesPerSecond {number} Download rate, 0 when unknown.
+             * @param endCached {boolean} Whether mpv has read up to the end of the media.
+             */
+            this.onCacheStatsUpdated = (cacheSeconds, bytesPerSecond, endCached) => {
+                this._cacheSeconds = typeof cacheSeconds === 'number' && cacheSeconds >= 0 ? cacheSeconds : null;
+                this._cacheBytesPerSecond = typeof bytesPerSecond === 'number' && bytesPerSecond > 0 ? bytesPerSecond : null;
+                this._cacheEndCached = !!endCached;
+            };
+
+            /**
+             * @private
              */
             this.onEnded = () => {
                 this.onEndedInternal();
@@ -329,6 +341,21 @@
             return Math.min(1, Math.max(0, this._bufferingPercent / 100));
         }
 
+        /**
+         * What mpv knows about loading the media, for SyncPlay. Works while paused, unlike the playing and buffering
+         * events: the group pauses a member that buffers, and mpv keeps filling its cache meanwhile.
+         * @returns {{open: boolean, bufferedSeconds: number | null, bytesPerSecond: number | null, endCached: boolean, bufferingProgress: number | null}}
+         */
+        getSyncPlayLoadInfo() {
+            return {
+                open: !!(this._positionKnown || this._started),
+                bufferedSeconds: this._cacheSeconds ?? null,
+                bytesPerSecond: this._cacheBytesPerSecond ?? null,
+                endCached: !!this._cacheEndCached,
+                bufferingProgress: this.getSyncPlayLoadProgress()
+            };
+        }
+
         async play(options) {
             // A previous play() that never got to open its media is over.
             this.resolvePendingPlay();
@@ -339,6 +366,9 @@
             this._currentTime = null;
             this._bufferedRanges = [];
             this._bufferingPercent = null;
+            this._cacheSeconds = null;
+            this._cacheBytesPerSecond = null;
+            this._cacheEndCached = false;
 
             this.resetSubtitleOffset();
             if (options.fullscreen) {
@@ -608,6 +638,9 @@
             player.error.disconnect(this.onError);
             player.paused.disconnect(this.onPause);
             player.bufferedRangesUpdated.disconnect(this.onBufferedRangesUpdated);
+            if (player.cacheStatsUpdated) {
+                player.cacheStatsUpdated.disconnect(this.onCacheStatsUpdated);
+            }
         }
 
         /**
@@ -656,6 +689,9 @@
                     player.error.connect(this.onError);
                     player.paused.connect(this.onPause);
                     player.bufferedRangesUpdated.connect(this.onBufferedRangesUpdated);
+                    if (player.cacheStatsUpdated) {
+                        player.cacheStatsUpdated.connect(this.onCacheStatsUpdated);
+                    }
 
                     player.buffering.connect(this.onBuffering);
                     player.stopped.connect(this.onStopped);
