@@ -193,6 +193,7 @@
              */
             this.onPlaying = () => {
                 this._bufferingPercent = null;
+                this.endWaiting();
                 this.resolvePendingPlay();
 
                 if (!this._started) {
@@ -237,6 +238,8 @@
              */
             this.onPause = () => {
                 this._bufferingPercent = null;
+                // Paused (SyncPlay pauses a member that buffers): show the paused video, not a spinner.
+                this.endWaiting();
                 this._paused = true;
                 // mpv can report a pause carried over from the previous item before the new one is open,
                 // so a pause only means the media is open once mpv knows the playback position.
@@ -258,6 +261,7 @@
                 // Tell SyncPlay (and the OSD) when playback stalls. The initial load is covered by play()
                 // only resolving once the media is open, so only stalls during playback count here.
                 if (!wasBuffering && this._started) {
+                    this._waitingSent = true;
                     this.events.trigger(this, 'waiting');
                 }
             };
@@ -267,6 +271,7 @@
              */
             this.onStopped = () => {
                 this._bufferingPercent = null;
+                this.endWaiting();
                 this.resolvePendingPlay();
             };
 
@@ -276,6 +281,7 @@
              */
             this.onError = async (error) => {
                 this._bufferingPercent = null;
+                this.endWaiting();
                 this.resolvePendingPlay();
                 this.removeMediaDialog();
                 console.error(`media error: ${error}`);
@@ -331,6 +337,17 @@
         }
 
         /**
+         * Ends a stall announced with 'waiting': the playback screen shows a spinner from 'waiting' until 'canplay'.
+         * @private
+         */
+        endWaiting() {
+            if (this._waitingSent) {
+                this._waitingSent = false;
+                this.events.trigger(this, 'canplay');
+            }
+        }
+
+        /**
          * How far along mpv is in buffering, for SyncPlay's loading progress. Null when unknown.
          * @returns {number | null} Progress between 0 and 1.
          */
@@ -369,6 +386,7 @@
             this._cacheSeconds = null;
             this._cacheBytesPerSecond = null;
             this._cacheEndCached = false;
+            this._waitingSent = false;
 
             this.resetSubtitleOffset();
             if (options.fullscreen) {
